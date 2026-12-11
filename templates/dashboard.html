@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block page_subtitle %}Overview of your job search momentum and upcoming interviews{% endblock %}
+
+{% block content %}
+<!-- Statistics Cards -->
+<section class="stats-grid" aria-label="Application statistics">
+    <a href="{{ url_for('jobs_list') }}" class="stat-card stat-total">
+        <div class="stat-card-top">
+            <span class="stat-label">Total Applications</span>
+            <span class="stat-icon icon-total" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="7" width="20" height="14" rx="2"></rect>
+                    <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path>
+                </svg>
+            </span>
+        </div>
+        <div class="stat-value">{{ total_applications }}</div>
+        <div class="stat-foot">All tracked roles</div>
+    </a>
+
+    <a href="{{ url_for('jobs_list', status='Applied') }}" class="stat-card stat-applied">
+        <div class="stat-card-top">
+            <span class="stat-label">Applied</span>
+            <span class="stat-icon icon-applied" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="22" y1="2" x2="11" y2="13"></line>
+                    <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+            </span>
+        </div>
+        <div class="stat-value">{{ counts['Applied'] }}</div>
+        <div class="stat-foot">Awaiting response</div>
+    </a>
+
+    <a href="{{ url_for('jobs_list', status='Interview') }}" class="stat-card stat-interview">
+        <div class="stat-card-top">
+            <span class="stat-label">Interview</span>
+            <span class="stat-icon icon-interview" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+            </span>
+        </div>
+        <div class="stat-value">{{ counts['Interview'] }}</div>
+        <div class="stat-foot">Active interview stage</div>
+    </a>
+
+    <a href="{{ url_for('jobs_list', status='Selected') }}" class="stat-card stat-selected">
+        <div class="stat-card-top">
+            <span class="stat-label">Selected</span>
+            <span class="stat-icon icon-selected" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+            </span>
+        </div>
+        <div class="stat-value">{{ counts['Selected'] }}</div>
+        <div class="stat-foot">Offers &amp; selections</div>
+    </a>
+
+    <a href="{{ url_for('jobs_list', status='Rejected') }}" class="stat-card stat-rejected">
+        <div class="stat-card-top">
+            <span class="stat-label">Rejected</span>
+            <span class="stat-icon icon-rejected" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="15" y1="9" x2="9" y2="15"></line>
+                    <line x1="9" y1="9" x2="15" y2="15"></line>
+                </svg>
+            </span>
+        </div>
+        <div class="stat-value">{{ counts['Rejected'] }}</div>
+        <div class="stat-foot">Closed opportunities</div>
+    </a>
+</section>
+
+<!-- Charts Section -->
+<section class="charts-grid" aria-label="Application analytics charts">
+    <div class="card chart-card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Status Distribution</h2>
+                <p class="card-subtitle">Breakdown across application stages</p>
+            </div>
+        </div>
+        <div class="chart-body doughnut-layout">
+            <div class="canvas-wrap doughnut-wrap">
+                <canvas id="statusChart" width="240" height="240" aria-label="Application status distribution chart"></canvas>
+            </div>
+            <div class="chart-legend" id="statusChartLegend"></div>
+        </div>
+    </div>
+
+    <div class="card chart-card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Monthly Activity</h2>
+                <p class="card-subtitle">Applications submitted over the last 6 months</p>
+            </div>
+        </div>
+        <div class="chart-body">
+            <div class="canvas-wrap bar-wrap">
+                <canvas id="monthlyChart" width="520" height="240" aria-label="Monthly job applications bar chart"></canvas>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Recent Applications & Upcoming Interviews -->
+<section class="dashboard-bottom-grid">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Recent Applications</h2>
+                <p class="card-subtitle">Your 5 most recently submitted roles</p>
+            </div>
+            <a href="{{ url_for('jobs_list') }}" class="btn btn-sm btn-outline">View All</a>
+        </div>
+
+        {% if recent_jobs %}
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Company &amp; Role</th>
+                        <th>Applied Date</th>
+                        <th>Status</th>
+                        <th class="text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for job in recent_jobs %}
+                    <tr>
+                        <td>
+                            <a href="{{ url_for('job_detail', job_id=job.id) }}" class="job-link-cell">
+                                <span class="company-badge">{{ job.company_name[:2]|upper }}</span>
+                                <span>
+                                    <strong class="cell-primary">{{ job.company_name }}</strong>
+                                    <span class="cell-secondary">{{ job.job_role }}{% if job.location %} &middot; {{ job.location }}{% endif %}</span>
+                                </span>
+                            </a>
+                        </td>
+                        <td class="text-muted">{{ job.application_date|format_date }}</td>
+                        <td>
+                            <span class="status-pill status-{{ job.status|lower }}">{{ job.status }}</span>
+                        </td>
+                        <td class="text-right">
+                            <a href="{{ url_for('job_detail', job_id=job.id) }}" class="btn btn-xs btn-ghost">Details</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state compact-empty">
+            <div class="empty-icon" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="7" width="20" height="14" rx="2"></rect>
+                    <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path>
+                </svg>
+            </div>
+            <h3>No applications yet</h3>
+            <p>Add your first job application to see recent activity and statistics here.</p>
+            <a href="{{ url_for('add_job') }}" class="btn btn-primary btn-sm">Add First Application</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Upcoming Interviews</h2>
+                <p class="card-subtitle">Scheduled interview dates ahead</p>
+            </div>
+            <a href="{{ url_for('interviews') }}" class="btn btn-sm btn-outline">Full Schedule</a>
+        </div>
+
+        {% if upcoming_interviews %}
+        <div class="interview-mini-list">
+            {% for item in upcoming_interviews %}
+            <a href="{{ url_for('job_detail', job_id=item.id) }}" class="interview-mini-item">
+                <div class="interview-mini-left">
+                    <span class="company-badge alt">{{ item.company_name[:2]|upper }}</span>
+                    <div>
+                        <strong>{{ item.company_name }}</strong>
+                        <span class="cell-secondary">{{ item.job_role }}</span>
+                    </div>
+                </div>
+                <div class="interview-mini-right">
+                    <span class="interview-date-text">{{ item.interview_date|format_date }}</span>
+                    <span class="countdown-pill tone-{{ item.countdown_tone }}">{{ item.countdown_label }}</span>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state compact-empty">
+            <div class="empty-icon" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+            </div>
+            <h3>No upcoming interviews</h3>
+            <p>Set an interview date when adding or editing an application to track it here.</p>
+            <a href="{{ url_for('interviews') }}" class="btn btn-outline btn-sm">Open Schedule</a>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<script id="dashboardChartData" type="application/json">{{ chart_data|tojson }}</script>
+{% endblock %}

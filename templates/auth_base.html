@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Sign In{% endblock %} – JobTrack</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-body">
+    <div class="auth-wrapper">
+        <div class="auth-showcase">
+            <div class="auth-brand">
+                <span class="brand-logo" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="7" width="20" height="14" rx="2.5"></rect>
+                        <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path>
+                        <path d="M9 14l2 2 4-4"></path>
+                    </svg>
+                </span>
+                <div>
+                    <strong>JobTrack</strong>
+                    <span>Personal Job Application Tracker</span>
+                </div>
+            </div>
+
+            <div class="auth-hero">
+                <h2>Stay organized across every step of your job search.</h2>
+                <p>Track applications, monitor interview dates, visualize your progress, and keep all role details in one focused workspace.</p>
+                <ul class="auth-highlights">
+                    <li>
+                        <span class="highlight-dot"></span>
+                        Visual dashboard with live status analytics &amp; charts
+                    </li>
+                    <li>
+                        <span class="highlight-dot"></span>
+                        Dedicated interview schedule with countdown reminders
+                    </li>
+                    <li>
+                        <span class="highlight-dot"></span>
+                        Instant search &amp; status filtering across all applications
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="auth-panel">
+            <div class="auth-card">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                    <div class="flash-stack" aria-live="polite">
+                        {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}" role="alert">
+                            <span class="alert-text">{{ message }}</span>
+                            <button type="button" class="alert-close" aria-label="Dismiss notification">&times;</button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                {% endwith %}
+
+                {% block auth_content %}{% endblock %}
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

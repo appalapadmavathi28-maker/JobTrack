@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}All Applications{% endblock %}
+{% block page_title %}All Applications{% endblock %}
+{% block page_subtitle %}Search, filter, and manage every job application in your pipeline{% endblock %}
+
+{% block content %}
+<section class="card">
+    <!-- Status Filter Pills -->
+    <div class="filter-tabs" role="tablist" aria-label="Filter applications by status">
+        <a href="{{ url_for('jobs_list', q=search_query, status='All', sort=sort_by) }}"
+           class="filter-tab {% if status_filter == 'All' %}active{% endif %}">
+            <span>All</span>
+            <span class="tab-count">{{ total_count }}</span>
+        </a>
+        {% for status_name in valid_statuses %}
+        <a href="{{ url_for('jobs_list', q=search_query, status=status_name, sort=sort_by) }}"
+           class="filter-tab {% if status_filter == status_name %}active{% endif %}">
+            <span>{{ status_name }}</span>
+            <span class="tab-count">{{ status_counts[status_name] }}</span>
+        </a>
+        {% endfor %}
+    </div>
+
+    <!-- Search & Sort Toolbar -->
+    <form method="get" action="{{ url_for('jobs_list') }}" class="toolbar-form" id="jobsFilterForm">
+        <input type="hidden" name="status" value="{{ status_filter }}">
+
+        <div class="search-input-wrap">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+                type="search"
+                name="q"
+                id="jobSearchInput"
+                value="{{ search_query }}"
+                placeholder="Search by company name or job role..."
+                aria-label="Search by company name or job role"
+                class="form-control search-control"
+            >
+        </div>
+
+        <div class="toolbar-right">
+            <select name="sort" id="jobSortSelect" class="form-control sort-select" aria-label="Sort applications">
+                <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Newest Applied</option>
+                <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>Oldest Applied</option>
+                <option value="company" {% if sort_by == 'company' %}selected{% endif %}>Company (A–Z)</option>
+                <option value="interview" {% if sort_by == 'interview' %}selected{% endif %}>Upcoming Interview</option>
+            </select>
+
+            <button type="submit" class="btn btn-primary">Search</button>
+
+            {% if search_query or status_filter != 'All' or sort_by != 'newest' %}
+            <a href="{{ url_for('jobs_list') }}" class="btn btn-outline">Reset</a>
+            {% endif %}
+        </div>
+    </form>
+
+    <!-- Applications Table -->
+    {% if jobs %}
+    <div class="table-responsive">
+        <table class="data-table jobs-table" id="jobsTable">
+            <thead>
+                <tr>
+                    <th>Company &amp; Role</th>
+                    <th>Location &amp; Salary</th>
+                    <th>Applied Date</th>
+                    <th>Interview Date</th>
+                    <th>Status</th>
+                    <th class="text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for job in jobs %}
+                <tr class="job-row" data-search="{{ (job.company_name ~ ' ' ~ job.job_role)|lower }}">
+                    <td data-label="Company & Role">
+                        <a href="{{ url_for('job_detail', job_id=job.id) }}" class="job-link-cell">
+                            <span class="company-badge">{{ job.company_name[:2]|upper }}</span>
+                            <span>
+                                <strong class="cell-primary">{{ job.company_name }}</strong>
+                                <span class="cell-secondary">{{ job.job_role }}</span>
+                            </span>
+                        </a>
+                    </td>
+                    <td data-label="Location & Salary">
+                        <span class="cell-primary-sm">{{ job.location or 'Not specified' }}</span>
+                        <span class="cell-secondary">{{ job.salary or 'Salary not listed' }}</span>
+                    </td>
+                    <td data-label="Applied Date" class="text-muted">{{ job.application_date|format_date }}</td>
+                    <td data-label="Interview Date">
+                        {% if job.interview_date %}
+                        <span class="interview-chip">{{ job.interview_date|format_date }}</span>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td data-label="Status">
+                        <form method="post" action="{{ url_for('update_job_status', job_id=job.id) }}" class="inline-status-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="next" value="{{ request.full_path }}">
+                            <select
+                                name="status"
+                                aria-label="Change status for {{ job.company_name }}"
+                                class="status-select status-{{ job.status|lower }}"
+                                data-job-id="{{ job.id }}"
+                                data-status-url="{{ url_for('update_job_status', job_id=job.id) }}"
+                            >
+                                {% for status_name in valid_statuses %}
+                                <option value="{{ status_name }}" {% if job.status == status_name %}selected{% endif %}>{{ status_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                    </td>
+                    <td data-label="Actions" class="text-right">
+                        <div class="action-buttons">
+                            <a href="{{ url_for('job_detail', job_id=job.id) }}" class="btn btn-xs btn-ghost" title="View details">View</a>
+                            <a href="{{ url_for('edit_job', job_id=job.id) }}" class="btn btn-xs btn-outline" title="Edit application">Edit</a>
+                            <button
+                                type="button"
+                                class="btn btn-xs btn-danger-soft delete-trigger"
+                                data-delete-url="{{ url_for('delete_job', job_id=job.id) }}"
+                                data-delete-title="{{ job.job_role }} at {{ job.company_name }}"
+                            >
+                                Delete
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="empty-state hidden" id="liveSearchEmpty">
+        <h3>No matching applications</h3>
+        <p>No roles match your current search query on this page.</p>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+        </div>
+        {% if search_query or status_filter != 'All' %}
+        <h3>No matching applications found</h3>
+        <p>Try clearing your search keyword or switching to a different status filter.</p>
+        <a href="{{ url_for('jobs_list') }}" class="btn btn-outline">Show All Applications</a>
+        {% else %}
+        <h3>Your application list is empty</h3>
+        <p>Start tracking your career opportunities by adding your first job application.</p>
+        <a href="{{ url_for('add_job') }}" class="btn btn-primary">Add Job Application</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "auth_base.html" %}
+
+{% block title %}Login{% endblock %}
+
+{% block auth_content %}
+<div class="auth-card-header">
+    <h1>Welcome back</h1>
+    <p>Sign in to manage your job applications and interviews.</p>
+</div>
+
+{% if errors.get('general') %}
+<div class="alert alert-error" role="alert">
+    <span class="alert-text">{{ errors['general'] }}</span>
+</div>
+{% endif %}
+
+<form method="post" action="{{ url_for('login', next=request.args.get('next')) }}" class="auth-form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-group">
+        <label for="email">Email Address</label>
+        <input
+            type="email"
+            id="email"
+            name="email"
+            value="{{ form_data.get('email', '') }}"
+            placeholder="you@example.com"
+            autocomplete="email"
+            required
+            class="form-control {% if errors.get('email') %}is-invalid{% endif %}"
+        >
+        {% if errors.get('email') %}
+        <span class="field-error">{{ errors['email'] }}</span>
+        {% endif %}
+    </div>
+
+    <div class="form-group">
+        <label for="password">Password</label>
+        <div class="password-input-wrap">
+            <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                required
+                class="form-control {% if errors.get('password') %}is-invalid{% endif %}"
+            >
+            <button type="button" class="password-toggle" data-toggle-password="password" aria-label="Show password">Show</button>
+        </div>
+        {% if errors.get('password') %}
+        <span class="field-error">{{ errors['password'] }}</span>
+        {% endif %}
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block btn-lg">Sign In</button>
+</form>
+
+<p class="auth-switch">
+    Don't have an account yet?
+    <a href="{{ url_for('register') }}">Create an account</a>
+</p>
+{% endblock %}

@@ -1,0 +1,97 @@
+{% extends "auth_base.html" %}
+
+{% block title %}Create Account{% endblock %}
+
+{% block auth_content %}
+<div class="auth-card-header">
+    <h1>Create your account</h1>
+    <p>Start organizing your personal job search in seconds.</p>
+</div>
+
+<form method="post" action="{{ url_for('register') }}" class="auth-form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-group">
+        <label for="full_name">Full Name</label>
+        <input
+            type="text"
+            id="full_name"
+            name="full_name"
+            value="{{ form_data.get('full_name', '') }}"
+            placeholder="Alex Johnson"
+            autocomplete="name"
+            minlength="2"
+            maxlength="80"
+            required
+            class="form-control {% if errors.get('full_name') %}is-invalid{% endif %}"
+        >
+        {% if errors.get('full_name') %}
+        <span class="field-error">{{ errors['full_name'] }}</span>
+        {% endif %}
+    </div>
+
+    <div class="form-group">
+        <label for="email">Email Address</label>
+        <input
+            type="email"
+            id="email"
+            name="email"
+            value="{{ form_data.get('email', '') }}"
+            placeholder="you@example.com"
+            autocomplete="email"
+            required
+            class="form-control {% if errors.get('email') %}is-invalid{% endif %}"
+        >
+        {% if errors.get('email') %}
+        <span class="field-error">{{ errors['email'] }}</span>
+        {% endif %}
+    </div>
+
+    <div class="form-group">
+        <label for="password">Password</label>
+        <div class="password-input-wrap">
+            <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Minimum 6 characters"
+                autocomplete="new-password"
+                minlength="6"
+                required
+                class="form-control {% if errors.get('password') %}is-invalid{% endif %}"
+            >
+            <button type="button" class="password-toggle" data-toggle-password="password" aria-label="Show password">Show</button>
+        </div>
+        {% if errors.get('password') %}
+        <span class="field-error">{{ errors['password'] }}</span>
+        {% endif %}
+    </div>
+
+    <div class="form-group">
+        <label for="confirm_password">Confirm Password</label>
+        <div class="password-input-wrap">
+            <input
+                type="password"
+                id="confirm_password"
+                name="confirm_password"
+                placeholder="Re-enter your password"
+                autocomplete="new-password"
+                minlength="6"
+                required
+                class="form-control {% if errors.get('confirm_password') %}is-invalid{% endif %}"
+            >
+            <button type="button" class="password-toggle" data-toggle-password="confirm_password" aria-label="Show confirm password">Show</button>
+        </div>
+        {% if errors.get('confirm_password') %}
+        <span class="field-error">{{ errors['confirm_password'] }}</span>
+        {% endif %}
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block btn-lg">Create Account</button>
+</form>
+
+<p class="auth-switch">
+    Already have an account?
+    <a href="{{ url_for('login') }}">Sign in</a>
+</p>
+{% endblock %}

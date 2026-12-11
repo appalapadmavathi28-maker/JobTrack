@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}{{ code }} – {{ title }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block page_subtitle %}HTTP {{ code }}{% endblock %}
+
+{% block content %}
+<section class="card empty-state">
+    <div class="error-code">{{ code }}</div>
+    <h2>{{ title }}</h2>
+    <p>{{ message }}</p>
+    <div class="empty-actions">
+        <a href="{{ url_for('dashboard') if g.user else url_for('login') }}" class="btn btn-primary">
+            {{ 'Return to Dashboard' if g.user else 'Go to Sign In' }}
+        </a>
+    </div>
+</section>
+{% endblock %}
