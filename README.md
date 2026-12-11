@@ -140,6 +140,25 @@ JobTrack works out of the box with zero configuration, auto-generating `instance
 
 ---
 
+## Deploying on Render
+
+1. Create a **Web Service** on Render connected to your GitHub repository.
+2. Set the **Build Command**:
+   ```bash
+   pip install -r requirements.txt
+   ```
+3. Set the **Start Command**:
+   ```bash
+   gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4
+   ```
+4. Add a **Persistent Disk** mounted at `/var/data`.
+5. Add these **Environment Variables**:
+   - `JOBTRACK_SECRET_KEY` = *(generate a strong random value in Render)*
+   - `JOBTRACK_DB_PATH` = `/var/data/jobtrack.db`
+6. Set **Health Check Path** to `/healthz`.
+
+---
+
 ## Running Automated Tests
 
 If `pytest` is installed in your environment (`pip install pytest`), run:

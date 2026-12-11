@@ -358,3 +358,51 @@ def test_dashboard_counts_search_filter_and_interviews(app, client):
     assert "GammaAI" in interviews_html
     assert "In 4 days" in interviews_html
     assert "5 days ago" in interviews_html
+
+
+# ------------------------------------------------------------------
+# Production / Render Configuration & Health Check Tests
+# ------------------------------------------------------------------
+
+
+def test_healthz_and_security_headers(client):
+    res = client.get("/healthz")
+    assert res.status_code == 200
+    assert res.get_json() == {"status": "ok"}
+    assert res.headers.get("X-Content-Type-Options") == "nosniff"
+    assert res.headers.get("X-Frame-Options") == "SAMEORIGIN"
+    assert res.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+
+
+def test_env_db_path_and_production_config(monkeypatch, tmp_path: Path):
+    from database import get_db_path
+
+    # Explicit file path
+    custom_db = tmp_path / "var_data" / "jobtrack.db"
+    monkeypatch.setenv("JOBTRACK_DB_PATH", str(custom_db))
+    assert get_db_path() == custom_db
+
+    # Directory path resolves to <dir>/jobtrack.db
+    dir_only = tmp_path / "disk_mount"
+    dir_only.mkdir()
+    monkeypatch.setenv("JOBTRACK_DB_PATH", str(dir_only))
+    assert get_db_path() == dir_only / "jobtrack.db"
+
+    # Production mode uses JOBTRACK_SECRET_KEY and secure cookies
+    monkeypatch.setenv("JOBTRACK_DB_PATH", str(custom_db))
+    monkeypatch.setenv("JOBTRACK_SECRET_KEY", "prod-render-secret-value")
+    monkeypatch.setenv("RENDER", "true")
+
+    prod_app = create_app()
+    assert prod_app.config["SECRET_KEY"] == "prod-render-secret-value"
+    assert prod_app.config["DATABASE"] == str(custom_db)
+    assert prod_app.config["SESSION_COOKIE_SECURE"] is True
+    assert prod_app.config["PREFERRED_URL_SCHEME"] == "https"
+    assert custom_db.exists()
+
+    # Local dev keeps SESSION_COOKIE_SECURE=False
+    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.delenv("FLASK_ENV", raising=False)
+    local_app = create_app({"DATABASE": str(tmp_path / "local.db")})
+    assert local_app.config["SESSION_COOKIE_SECURE"] is False
+    assert local_app.config["PREFERRED_URL_SCHEME"] == "http"

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import hmac
+import logging
 import os
 import re
 import secrets
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from functools import wraps
 from pathlib import Path
 from typing import Any
@@ -25,19 +26,35 @@ from flask import (
     session,
     url_for,
 )
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from database import get_db_connection, get_db_path, init_db
 
 VALID_STATUSES = ("Applied", "Interview", "Selected", "Rejected")
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+logger = logging.getLogger(__name__)
+
+
+def _is_production() -> bool:
+    """Return True when running in a production environment such as Render."""
+    return (
+        os.environ.get("RENDER", "").strip().lower() in ("1", "true", "yes")
+        or os.environ.get("FLASK_ENV", "").strip().lower() == "production"
+        or os.environ.get("JOBTRACK_ENV", "").strip().lower() == "production"
+    )
 
 
 def _load_or_create_secret_key(db_path: Path) -> str:
     """Return a persistent secret key for session signing."""
-    env_key = os.environ.get("JOBTRACK_SECRET_KEY")
+    env_key = (os.environ.get("JOBTRACK_SECRET_KEY") or "").strip()
     if env_key:
         return env_key
+
+    if _is_production():
+        logger.warning(
+            "JOBTRACK_SECRET_KEY is not set; falling back to persistent key file alongside the database."
+        )
 
     secret_file = db_path.parent / ".secret_key"
     secret_file.parent.mkdir(parents=True, exist_ok=True)
@@ -190,6 +207,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     """Create and configure the JobTrack Flask application."""
     app = Flask(__name__)
 
+    is_prod = _is_production() and not (test_config and test_config.get("TESTING"))
     db_path = Path(test_config["DATABASE"]) if test_config and "DATABASE" in test_config else get_db_path()
     app.config.from_mapping(
         SECRET_KEY=_load_or_create_secret_key(db_path),
@@ -197,12 +215,25 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         CSRF_ENABLED=True,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=is_prod,
+        PREFERRED_URL_SCHEME="https" if is_prod else "http",
+        PERMANENT_SESSION_LIFETIME=timedelta(days=7),
     )
 
     if test_config:
         app.config.update(test_config)
 
+    # Trust Render's reverse proxy headers for HTTPS scheme and client IP
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
+
     init_db(app.config["DATABASE"])
+
+    @app.after_request
+    def apply_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
 
     def get_db() -> sqlite3.Connection:
         if "db" not in g:
@@ -361,6 +392,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                     )
                     db.commit()
                     session.clear()
+                    session.permanent = True
                     session["user_id"] = cursor.lastrowid
                     flash(f"Welcome to JobTrack, {full_name}! Your account is ready.", "success")
                     return redirect(url_for("dashboard"))
@@ -394,6 +426,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                     errors["general"] = "Invalid email or password. Please try again."
                 else:
                     session.clear()
+                    session.permanent = True
                     session["user_id"] = user["id"]
                     flash(f"Welcome back, {user['full_name']}!", "success")
                     next_url = request.args.get("next")
@@ -775,8 +808,13 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         )
 
     # ------------------------------------------------------------------
-    # Error Handlers
+    # Health Check & Error Handlers
     # ------------------------------------------------------------------
+
+    @app.route("/healthz")
+    def healthz():
+        get_db().execute("SELECT 1").fetchone()
+        return jsonify({"status": "ok"}), 200
 
     @app.errorhandler(403)
     def forbidden(error):
@@ -820,4 +858,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(debug=True, host="127.0.0.1", port=5000)
+    is_prod = _is_production()
+    port = int(os.environ.get("PORT", "5000"))
+    default_host = "0.0.0.0" if (is_prod or "PORT" in os.environ) else "127.0.0.1"
+    host = os.environ.get("HOST", default_host)
+    debug_mode = False if is_prod else os.environ.get("FLASK_DEBUG", "1").strip().lower() in ("1", "true", "yes")
+    app.run(debug=debug_mode, host=host, port=port)
